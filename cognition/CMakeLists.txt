@@ -1,0 +1,16 @@
+cmake_minimum_required(VERSION 3.18)
+if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
+    project(CrescentCognition LANGUAGES CXX)
+    include(CTest)
+    add_subdirectory(../contracts contracts-build)
+endif()
+
+find_package(Threads REQUIRED)
+add_library(crescent_cognition STATIC src/Cognition.cpp)
+add_library(crescent::cognition ALIAS crescent_cognition)
+target_link_libraries(crescent_cognition PUBLIC crescent::contracts PRIVATE Threads::Threads)
+
+if(BUILD_TESTING AND CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
+    set(CRESCENT_COGNITION_STANDALONE ON)
+    add_subdirectory(../tests tests)
+endif()

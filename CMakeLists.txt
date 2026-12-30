@@ -7,9 +7,10 @@ option(CRESCENT_BUILD_SAMPLES "Build desktop sample applications" ON)
 include(CTest)
 add_subdirectory(contracts)
 
-# Contract tests can run without either engine or the Pi provider.
+add_subdirectory(cognition)
+
 if(BUILD_TESTING)
-    add_subdirectory(tests/contracts)
+    add_subdirectory(tests)
 endif()
 
 if(CRESCENT_BUILD_PI)

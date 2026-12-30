@@ -5,15 +5,14 @@ if(NOT contracts_type STREQUAL "INTERFACE_LIBRARY" OR NOT "cxx_std_17" IN_LIST c
     message(FATAL_ERROR "crescent::contracts must be a C++17 interface library")
 endif()
 
-# Use the real assembly with test-only factories, never the product or engines.
-add_executable(contract_tests
+# Compile contract checks against the public headers alone, then link into the shared runner.
+add_library(contract_checks OBJECT
     MessageHeader.cpp
     CognitionHeader.cpp
     SenseHeader.cpp
     ContractTests.cpp
     ../../crescent/src/DefaultAssembly.cpp
 )
-target_link_libraries(contract_tests PRIVATE crescent::contracts)
+target_link_libraries(contract_checks PRIVATE crescent::contracts)
 # Header probes must remain independent even if the parent enables unity builds.
-set_target_properties(contract_tests PROPERTIES UNITY_BUILD OFF DISABLE_PRECOMPILE_HEADERS ON)
-add_test(NAME contract_tests COMMAND contract_tests)
+set_target_properties(contract_checks PROPERTIES UNITY_BUILD OFF DISABLE_PRECOMPILE_HEADERS ON)

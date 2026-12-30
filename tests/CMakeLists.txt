@@ -1,0 +1,15 @@
+find_package(Threads REQUIRED)
+add_executable(crescent_tests TestMain.cpp cognition/CognitionTest.cpp)
+target_link_libraries(crescent_tests PRIVATE crescent::cognition Threads::Threads)
+target_include_directories(crescent_tests PRIVATE ../cognition/src)
+set_target_properties(crescent_tests PROPERTIES UNITY_BUILD OFF)
+
+if(NOT CRESCENT_COGNITION_STANDALONE)
+    add_subdirectory(contracts)
+    target_link_libraries(crescent_tests PRIVATE contract_checks)
+    target_compile_definitions(crescent_tests PRIVATE CRESCENT_TEST_CONTRACTS)
+    add_test(NAME contract_tests COMMAND crescent_tests contracts)
+endif()
+
+add_test(NAME cognition_tests COMMAND crescent_tests cognition)
+set_tests_properties(cognition_tests PROPERTIES TIMEOUT 30)
