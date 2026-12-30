@@ -3,11 +3,11 @@ set -euo pipefail
 
 suite=all
 case ${1:-} in
-    all|cognition|contracts|sense) suite=$1; shift ;;
+    all|cognition|contracts|sense|integration) suite=$1; shift ;;
 esac
 config=${1:-Release}
 if [[ $# -gt 1 || ( $config != Release && $config != Debug ) ]]; then
-    echo "Usage: $0 [all|cognition|contracts|sense] [Release|Debug]" >&2
+    echo "Usage: $0 [all|cognition|contracts|sense|integration] [Release|Debug]" >&2
     exit 2
 fi
 
@@ -20,21 +20,29 @@ fi
 cd "$build"
 
 # Check registration even on CTest versions without --no-tests=error.
-required=(contract_tests cognition_tests sense_tests)
-case $suite in
-    sense) required=(sense_tests) ;;
-    cognition) required=(cognition_tests) ;;
-    contracts) required=(contract_tests) ;;
-esac
+required=(contract_tests cognition_tests sense_tests integration_tests)
+args=(--output-on-failure)
+if [[ $suite != all ]]; then
+    if [[ $suite == contracts ]]; then suite=contract; fi
+    required=("${suite}_tests")
+    args+=(-R "^${required[0]}$")
+fi
 tests=$(ctest -N)
 for name in "${required[@]}"; do
-    if ! grep -Eq "Test +#[0-9]+: ${name}$" <<< "$tests"; then
-        echo "CTest did not register $name. Run ./scripts/build-macos.sh $config first." >&2
+    if [[ $(grep -Ec "Test +#[0-9]+: ${name}$" <<< "$tests" || true) != 1 ]]; then
+        echo "Expected exactly one $name. Run ./scripts/build-macos.sh $config first." >&2
         exit 1
     fi
 done
 
-if [[ $suite == all ]]; then
-    exec ctest --output-on-failure
-fi
-exec ctest --output-on-failure -R "^${required[0]}$"
+# CTest can return success even if a required test was skipped.
+status=0
+results=$(ctest "${args[@]}") || status=$?
+printf '%s\n' "$results"
+if (( status != 0 )); then exit "$status"; fi
+for name in "${required[@]}"; do
+    if ! grep -Eq "Test +#[0-9]+: ${name} +[.]+ +Passed[[:space:]]" <<< "$results"; then
+        echo "Missing Passed result for $name." >&2
+        exit 1
+    fi
+done

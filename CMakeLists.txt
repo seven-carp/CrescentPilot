@@ -15,6 +15,10 @@ if(BUILD_TESTING)
     add_subdirectory(tests)
 endif()
 
+if(CRESCENT_BUILD_SAMPLES)
+    add_subdirectory(samples/crescent_cli)
+endif()
+
 if(CRESCENT_BUILD_PI)
     add_subdirectory(providers/agent/pi)
     if(CRESCENT_BUILD_SAMPLES)

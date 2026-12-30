@@ -11,6 +11,13 @@ int runSenseTests();
 int runContractTests();
 #endif
 
+#ifdef CRESCENT_TEST_CLIENT
+int runClientTests();
+#endif
+#ifdef CRESCENT_TEST_INTEGRATION
+int runIntegrationTests();
+#endif
+
 int main(int argc, char** argv) {
     const struct { const char* name; int (*run)(); } suites[] = {
 #ifdef CRESCENT_TEST_CONTRACTS
@@ -21,6 +28,12 @@ int main(int argc, char** argv) {
 #endif
 #ifdef CRESCENT_TEST_SENSE
         {"sense", runSenseTests},
+#endif
+#ifdef CRESCENT_TEST_CLIENT
+        {"client", runClientTests},
+#endif
+#ifdef CRESCENT_TEST_INTEGRATION
+        {"integration", runIntegrationTests},
 #endif
     };
     const std::string_view selected = argc == 1 ? "all" : argv[1];
