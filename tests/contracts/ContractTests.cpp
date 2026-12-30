@@ -142,11 +142,8 @@ struct InitError : std::runtime_error {
     explicit InitError(Failure site) : std::runtime_error("initialization failed"), site(site) {}
     Failure site;
 };
-}  // namespace
 
-namespace crescent {
-// Only Sense is replaced at link time. The runner links the real Cognition engine.
-std::unique_ptr<Sense> Sense::create() {
+std::unique_ptr<Sense> makeRecordingSense() {
     ++record.senseCalls;
     auto sense = std::make_unique<RecordingSense>();
     record.created = sense.get();
@@ -154,9 +151,6 @@ std::unique_ptr<Sense> Sense::create() {
     return sense;
 }
 
-}  // namespace crescent
-
-namespace {
 std::unique_ptr<Cognition> makeRecordingCognition(std::unique_ptr<Sense> sense) {
     ++record.injectionCalls;
     require(sense && sense.get() == record.created, "Sense identity changed");
@@ -166,20 +160,45 @@ std::unique_ptr<Cognition> makeRecordingCognition(std::unique_ptr<Sense> sense) 
     return cognition;
 }
 
-// Exercise the public entry point with the real Cognition factory as well.
+}  // namespace
+
+#ifdef CRESCENT_CONTRACTS_ONLY
+namespace crescent {
+std::unique_ptr<Sense> Sense::create() { return makeRecordingSense(); }
+std::unique_ptr<Cognition> Cognition::create(std::unique_ptr<Sense> sense) {
+    return makeRecordingCognition(std::move(sense));
+}
+}  // namespace crescent
+#endif
+
+namespace {
+std::unique_ptr<Cognition> recordingAssembly() {
+#ifdef CRESCENT_CONTRACTS_ONLY
+    return Cognition::create();
+#else
+    return detail::assemble(makeRecordingSense, makeRecordingCognition);
+#endif
+}
+
+#ifndef CRESCENT_CONTRACTS_ONLY
 void checkDefaultFactory() {
     record = {};
-    auto cognition = Cognition::create();
+    auto real = Cognition::create();
+    require(real && !record.senseCalls && !record.injectionCalls, "expected production factories");
+    real.reset();
+
+    auto cognition = detail::assemble(makeRecordingSense, Cognition::create);
     require(cognition && record.senseCalls == 1 && record.senseOperations == 1 &&
-            record.senseDestroyed == 0, "default factory did not initialize Sense");
+            record.senseDestroyed == 0, "Cognition did not initialize Sense");
     cognition.reset();
-    require(record.senseDestroyed == 1, "default factory leaked Sense");
+    require(record.senseDestroyed == 1, "Cognition leaked Sense");
 }
+#endif
 
 // Assembly must transfer the original instance without issuing commands or registering callbacks.
 void checkAssembly() {
     record = {};
-    auto cognition = detail::assemble(makeRecordingCognition);
+    auto cognition = recordingAssembly();
     require(cognition && cognition.get() == record.returned, "Cognition identity changed");
     require(record.senseCalls == 1 && record.injectionCalls == 1, "factory counts");
     require(record.senseDestroyed == 0 && record.cognitionDestroyed == 0, "premature release");
@@ -192,7 +211,7 @@ void checkAssembly() {
 void checkRoundTrip() {
     record = {};
     std::vector<Message> received;
-    auto cognition = detail::assemble(makeRecordingCognition);
+    auto cognition = recordingAssembly();
     require(cognition != nullptr, "missing instance");
     cognition->onMessage([&](Message message) { received.push_back(std::move(message)); });
     cognition->send(" test input ");
@@ -207,7 +226,7 @@ void checkFailure(Failure site) {
     record = {};
     record.failure = site;
     try {
-        auto unexpected = detail::assemble(makeRecordingCognition);
+        auto unexpected = recordingAssembly();
         throw std::runtime_error("factory failure suppressed");
     } catch (const InitError& error) {
         require(error.site == site, "wrong factory error");
@@ -224,7 +243,9 @@ int runContractTests() {
     try {
         checkSignatures();
         checkData();
+#ifndef CRESCENT_CONTRACTS_ONLY
         checkDefaultFactory();
+#endif
         checkAssembly();
         checkRoundTrip();
         checkFailure(Failure::SenseFactory);

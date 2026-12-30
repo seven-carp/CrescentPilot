@@ -1,0 +1,15 @@
+cmake_minimum_required(VERSION 3.18)
+if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
+    project(CrescentSense LANGUAGES CXX)
+    include(CTest)
+    add_subdirectory(../contracts contracts-build)
+endif()
+
+find_package(Threads REQUIRED)
+add_library(crescent_sense STATIC src/ScriptedSense.cpp)
+add_library(crescent::sense ALIAS crescent_sense)
+target_link_libraries(crescent_sense PUBLIC crescent::contracts PRIVATE Threads::Threads)
+
+if(BUILD_TESTING AND CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR)
+    add_subdirectory(../tests tests)
+endif()

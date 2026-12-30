@@ -1,7 +1,12 @@
 #include <iostream>
 #include <string_view>
 
+#ifdef CRESCENT_TEST_COGNITION
 int runCognitionTests();
+#endif
+#ifdef CRESCENT_TEST_SENSE
+int runSenseTests();
+#endif
 #ifdef CRESCENT_TEST_CONTRACTS
 int runContractTests();
 #endif
@@ -11,7 +16,12 @@ int main(int argc, char** argv) {
 #ifdef CRESCENT_TEST_CONTRACTS
         {"contracts", runContractTests},
 #endif
+#ifdef CRESCENT_TEST_COGNITION
         {"cognition", runCognitionTests},
+#endif
+#ifdef CRESCENT_TEST_SENSE
+        {"sense", runSenseTests},
+#endif
     };
     const std::string_view selected = argc == 1 ? "all" : argv[1];
     bool matched = false;

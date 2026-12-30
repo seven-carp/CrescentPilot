@@ -6,8 +6,9 @@
 
 namespace crescent::detail {
 
+using SenseFactory = std::unique_ptr<Sense> (*)();
 using CognitionFactory = std::unique_ptr<Cognition> (*)(std::unique_ptr<Sense>);
-std::unique_ptr<Cognition> assemble(CognitionFactory createCognition);
+std::unique_ptr<Cognition> assemble(SenseFactory createSense, CognitionFactory createCognition);
 
 }  // namespace crescent::detail
 

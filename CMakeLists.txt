@@ -8,6 +8,8 @@ include(CTest)
 add_subdirectory(contracts)
 
 add_subdirectory(cognition)
+add_subdirectory(sense)
+add_subdirectory(crescent)
 
 if(BUILD_TESTING)
     add_subdirectory(tests)

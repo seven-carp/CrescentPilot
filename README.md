@@ -8,7 +8,9 @@ CrescentPilot 想让车机记住你交代的事。你可以随时补充条件，
 
 `cognition_cli` 仍通过本机 Pi 提供文字对话，尚未接入持续观察和主动提醒。
 
-认知库 `crescent::cognition` 可通过 `Cognition::create(std::unique_ptr<Sense>)` 接收感知实例。它支持创建、追加条件和停止提醒，等对应版本的运行确认后才根据观察发送模拟提醒。`cognition_tests` 用测试替身注入观察，运行真实认知代码；`contract_tests` 单独检查公共接口和默认装配。两组测试都不需要真实感知引擎。
+认知库 `crescent::cognition` 可通过 `Cognition::create(std::unique_ptr<Sense>)` 接收感知实例。它支持创建、追加条件和停止提醒，等对应版本的运行确认后才根据观察发送模拟提醒。`cognition_tests` 用测试替身注入观察，运行真实认知代码。
+
+感知库 `crescent::sense` 的 `Sense::create()` 创建脚本感知实例。首次安装后第 5、10、11 秒采样；修订不重置计时，未请求的事实为 `Unknown`。`sense_tests` 用内部时钟控制同一份脚本，不连接相机或模型。`crescent::crescent` 的 `Cognition::create()` 装配两个真实引擎；根工程 `contract_tests` 检查真实工厂能创建和释放实例，并通过独立的记录型函数检查所有权。这不代表产品 CLI 已完成端到端验收。
 
 ## 构建环境
 
@@ -26,13 +28,14 @@ CrescentPilot 想让车机记住你交代的事。你可以随时补充条件，
 ./scripts/build-macos.sh
 ```
 
-脚本使用 Make 配置根工程，编译认知库、Pi 提供方、`cognition_cli` 和测试，随后运行全部 CTest 测试。任一步失败都会返回非零退出码。默认构建 Release；调试时用 `./scripts/build-macos.sh Debug`。两种配置分别保存在 `build/macos/Release/` 和 `build/macos/Debug/`，修改源码后重复执行即可增量编译。
+脚本使用 Make 配置根工程，编译认知库、感知库、默认装配库、Pi 提供方、`cognition_cli` 和测试，随后运行全部 CTest 测试。任一步失败都会返回非零退出码。默认构建 Release；调试时用 `./scripts/build-macos.sh Debug`。两种配置分别保存在 `build/macos/Release/` 和 `build/macos/Debug/`，修改源码后重复执行即可增量编译。
 
 构建完成后，可以单独运行测试或启动对话。以下命令只运行已有产物，不会重新编译；修改源码后请先重新执行 `./scripts/build-macos.sh`。
 
 ```sh
 ./scripts/test.sh             # 全部测试
 ./scripts/test.sh cognition   # 仅认知测试
+./scripts/test.sh sense       # 仅感知测试
 ./scripts/test.sh contracts   # 仅契约测试
 ./scripts/run.sh              # 启动对话，需要 Pi；输入 /exit 或按 Ctrl+D 退出
 ```
@@ -47,7 +50,7 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
 cmake --build build
 ```
 
-`-DBUILD_TESTING=ON` 会生成一个测试程序 `build/tests/crescent_tests`。CTest 中的 `contract_tests` 和 `cognition_tests` 是同一个程序的两种调用方式，分别传入 `contracts` 和 `cognition`，便于筛选和单独报告结果。手动构建不会自动执行测试。如果只想编译对话程序，配置后执行 `cmake --build build --target cognition_cli`。
+`-DBUILD_TESTING=ON` 会生成一个测试程序 `build/tests/crescent_tests`。CTest 中的 `contract_tests`、`cognition_tests` 和 `sense_tests` 使用同一个程序，分别传入 `contracts`、`cognition` 和 `sense`，便于筛选和单独报告结果。手动构建不会自动执行测试。如果只想编译对话程序，配置后执行 `cmake --build build --target cognition_cli`。
 
 运行测试（以下 `ctest` 命令适用于 CMake 3.26+，旧版用法见下文）：
 
@@ -78,9 +81,28 @@ ctest --test-dir build/check-tests --output-on-failure --no-tests=error
 ./build/check-tests/tests/crescent_tests
 ./build/check-tests/tests/crescent_tests contracts
 ./build/check-tests/tests/crescent_tests cognition
+./build/check-tests/tests/crescent_tests sense
 ```
 
-使用 macOS 脚本构建时，将 `build/check-tests` 换为 `build/macos/Release` 或 `build/macos/Debug`。认知测试中有一例故意让接收器抛错，标准错误中的 `Cognition stopped: intentional receiver failure` 是预期输出，以退出码判断结果。
+使用 macOS 脚本构建时，将 `build/check-tests` 换为 `build/macos/Release` 或 `build/macos/Debug`。认知、感知各有一例故意让接收器抛错，`Cognition stopped: intentional receiver failure` 和 `Sense stopped: intentional receiver failure` 是预期诊断，以退出码判断结果。
+
+### 独立验证感知与公共契约
+
+从 `sense/` 单独配置只构建感知库和感知组，不需要认知库。只编译库时可将目标换成 `crescent_sense`。
+
+```sh
+cmake -S sense -B build/check-sense -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+cmake --build build/check-sense --target crescent_tests
+ctest --test-dir build/check-sense --output-on-failure --no-tests=error
+```
+
+仅以下独立配置用记录型工厂定义验证无参装配，不链接任一真实引擎。不要用根工程的 Pi OFF 配置代替，也不要复用原来从根目录配置的 `build/check-contracts`。
+
+```sh
+cmake -S tests/contracts -B build/check-contracts-only -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+cmake --build build/check-contracts-only --target crescent_tests --verbose
+ctest --test-dir build/check-contracts-only --output-on-failure --no-tests=error
+```
 
 ### 单独开发认知模块
 
@@ -98,15 +120,16 @@ ctest --test-dir build/check-cognition -R '^cognition_tests$' --output-on-failur
 
 ### CMake 3.18–3.25
 
-旧版 CTest 不支持 `--no-tests=error`。在对应构建目录先检查测试登记，再执行。例如运行两组测试：
+旧版 CTest 不支持 `--no-tests=error`。在对应构建目录先检查测试登记，再执行。例如运行三组测试：
 
 ```sh
 (
   cd build/check-tests &&
   ctest -N | grep -E 'Test +#[0-9]+: contract_tests$' &&
   ctest -N | grep -E 'Test +#[0-9]+: cognition_tests$' &&
+  ctest -N | grep -E 'Test +#[0-9]+: sense_tests$' &&
   ctest --output-on-failure
 )
 ```
 
-完整构建时将目录改为 `build`。只运行指定组时，保留该组的登记检查，并在最后一行 `ctest` 后加 `-R '^cognition_tests$'` 或 `-R '^contract_tests$'`。单独构建认知模块时进入 `build/check-cognition`，只检查和运行认知组。
+完整构建时将目录改为 `build`。只运行指定组时，保留该组的登记检查，并在最后一行 `ctest` 后加对应过滤条件，例如 `-R '^sense_tests$'`。单独配置时进入对应构建目录，只检查和运行该组。

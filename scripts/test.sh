@@ -3,11 +3,11 @@ set -euo pipefail
 
 suite=all
 case ${1:-} in
-    all|cognition|contracts) suite=$1; shift ;;
+    all|cognition|contracts|sense) suite=$1; shift ;;
 esac
 config=${1:-Release}
 if [[ $# -gt 1 || ( $config != Release && $config != Debug ) ]]; then
-    echo "Usage: $0 [all|cognition|contracts] [Release|Debug]" >&2
+    echo "Usage: $0 [all|cognition|contracts|sense] [Release|Debug]" >&2
     exit 2
 fi
 
@@ -20,8 +20,9 @@ fi
 cd "$build"
 
 # Check registration even on CTest versions without --no-tests=error.
-required=(contract_tests cognition_tests)
+required=(contract_tests cognition_tests sense_tests)
 case $suite in
+    sense) required=(sense_tests) ;;
     cognition) required=(cognition_tests) ;;
     contracts) required=(contract_tests) ;;
 esac
